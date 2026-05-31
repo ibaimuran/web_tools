@@ -1,0 +1,128 @@
+{
+  "apis": [
+    {
+      "name": "posts",
+      "display_name": "JSONPlaceholder - Posts",
+      "base_url": "https://jsonplaceholder.typicode.com/posts",
+      "method": "GET",
+      "expected_cases": 14,
+      "description": "获取博客文章列表，支持 id 参数查询单条，共 100 条数据",
+      "parameters": [
+        {"name": "id", "type": "integer", "required": false, "desc": "文章ID，范围 1~100"}
+      ],
+      "success_response": {
+        "code": 200,
+        "body": [{"userId": "integer", "id": "integer", "title": "string", "body": "string"}]
+      },
+      "error_codes": {"400": "参数错误", "404": "文章不存在"},
+      "test_data": {
+        "valid_ids": [1, 50, 100],
+        "invalid_ids": [0, -1, 99999, "", "abc", "!@#$%"]
+      }
+    },
+    {
+      "name": "comments",
+      "display_name": "JSONPlaceholder - Comments",
+      "base_url": "https://jsonplaceholder.typicode.com/comments",
+      "method": "GET",
+      "expected_cases": 14,
+      "description": "获取评论列表，支持 postId 参数按文章筛选，共 500 条数据",
+      "parameters": [
+        {"name": "postId", "type": "integer", "required": false, "desc": "文章ID，范围 1~100"},
+        {"name": "id", "type": "integer", "required": false, "desc": "评论ID，范围 1~500"}
+      ],
+      "success_response": {
+        "code": 200,
+        "body": [{"postId": "integer", "id": "integer", "name": "string", "email": "string", "body": "string"}]
+      },
+      "error_codes": {"400": "参数错误", "404": "评论不存在"},
+      "test_data": {
+        "valid_postIds": [1, 50, 100],
+        "invalid_postIds": [0, -1, 99999, "", "abc"]
+      }
+    },
+    {
+      "name": "albums",
+      "display_name": "JSONPlaceholder - Albums",
+      "base_url": "https://jsonplaceholder.typicode.com/albums",
+      "method": "GET",
+      "expected_cases": 12,
+      "description": "获取相册列表，支持 userId 参数按用户筛选，共 100 条数据",
+      "parameters": [
+        {"name": "userId", "type": "integer", "required": false, "desc": "用户ID，范围 1~10"},
+        {"name": "id", "type": "integer", "required": false, "desc": "相册ID，范围 1~100"}
+      ],
+      "success_response": {
+        "code": 200,
+        "body": [{"userId": "integer", "id": "integer", "title": "string"}]
+      },
+      "error_codes": {"400": "参数错误", "404": "相册不存在"},
+      "test_data": {
+        "valid_userIds": [1, 5, 10],
+        "invalid_userIds": [0, -1, 99999, "", "abc"]
+      }
+    },
+    {
+      "name": "photos",
+      "display_name": "JSONPlaceholder - Photos",
+      "base_url": "https://jsonplaceholder.typicode.com/photos",
+      "method": "GET",
+      "expected_cases": 12,
+      "description": "获取照片列表，支持 albumId 参数按相册筛选，共 5000 条数据",
+      "parameters": [
+        {"name": "albumId", "type": "integer", "required": false, "desc": "相册ID，范围 1~100"},
+        {"name": "id", "type": "integer", "required": false, "desc": "照片ID，范围 1~5000"}
+      ],
+      "success_response": {
+        "code": 200,
+        "body": [{"albumId": "integer", "id": "integer", "title": "string", "url": "string", "thumbnailUrl": "string"}]
+      },
+      "error_codes": {"400": "参数错误", "404": "照片不存在"},
+      "test_data": {
+        "valid_albumIds": [1, 50, 100],
+        "invalid_albumIds": [0, -1, 99999, "", "abc"]
+      }
+    },
+    {
+      "name": "todos",
+      "display_name": "JSONPlaceholder - Todos",
+      "base_url": "https://jsonplaceholder.typicode.com/todos",
+      "method": "GET",
+      "expected_cases": 12,
+      "description": "获取待办事项列表，支持 userId 参数按用户筛选，共 200 条数据",
+      "parameters": [
+        {"name": "userId", "type": "integer", "required": false, "desc": "用户ID，范围 1~10"},
+        {"name": "id", "type": "integer", "required": false, "desc": "待办ID，范围 1~200"}
+      ],
+      "success_response": {
+        "code": 200,
+        "body": [{"userId": "integer", "id": "integer", "title": "string", "completed": "boolean"}]
+      },
+      "error_codes": {"400": "参数错误", "404": "待办不存在"},
+      "test_data": {
+        "valid_userIds": [1, 5, 10],
+        "invalid_userIds": [0, -1, 99999, "", "abc"]
+      }
+    },
+    {
+      "name": "users",
+      "display_name": "JSONPlaceholder - Users",
+      "base_url": "https://jsonplaceholder.typicode.com/users",
+      "method": "GET",
+      "expected_cases": 12,
+      "description": "获取用户列表，支持 id 参数查询单条，共 10 条数据",
+      "parameters": [
+        {"name": "id", "type": "integer", "required": false, "desc": "用户ID，范围 1~10"}
+      ],
+      "success_response": {
+        "code": 200,
+        "body": [{"id": "integer", "name": "string", "username": "string", "email": "string", "address": {"street": "string", "suite": "string", "city": "string", "zipcode": "string", "geo": {"lat": "string", "lng": "string"}}, "phone": "string", "website": "string", "company": {"name": "string", "catchPhrase": "string", "bs": "string"}}]
+      },
+      "error_codes": {"400": "参数错误", "404": "用户不存在"},
+      "test_data": {
+        "valid_ids": [1, 5, 10],
+        "invalid_ids": [0, -1, 99999, "", "abc"]
+      }
+    }
+  ]
+}

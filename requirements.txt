@@ -1,0 +1,30 @@
+# ==================== AI接口自动化测试项目 依赖 ====================
+# 安装命令: pip install -r requirements.txt
+
+# 核心测试框架
+pytest>=8.0.0
+
+# Allure 可视化测试报告
+allure-pytest>=2.13.0
+
+# 日志框架（按天切割、自动归档）
+loguru>=0.7.0
+
+# AI 大模型调用（兼容 OpenAI SDK）
+openai>=1.0.0
+
+# HTTP 请求
+requests>=2.31.0
+
+# YAML 测试用例解析
+PyYAML>=6.0
+
+# Excel 测试用例导出
+openpyxl>=3.1.0
+
+# ==================== 外置工具 (需手动安装) ====================
+# Allure CLI:
+#   Windows: scoop install allure
+#   macOS:   brew install allure
+#   Linux:   wget https://github.com/allure-framework/allure2/releases
+# 验证: allure --version

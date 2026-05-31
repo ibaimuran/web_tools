@@ -1,0 +1,33 @@
+# type: test_knowledge
+# category: jsonplaceholder_api
+# updated: 2026-05-31
+
+# JSONPlaceholder API 测试知识库
+
+## 常见测试场景
+
+### 1. 正常请求
+- GET /posts → 期望200, 返回100条文章数组
+- GET /posts?id=1 → 期望200, 返回 id=1 的单条文章
+- 成功响应必须包含字段: userId, id, title, body
+
+### 2. 参数过滤
+- id 参数传负数/0/超范围 → JSONPlaceholder 仍返回200 (空数组)
+- id 参数传非数字(abc) → 仍返回200 (忽略无效过滤)
+- 不传参数 → 返回全量数据
+
+### 3. 响应校验
+- 检查 Content-Type: application/json
+- 检查响应时间 < 5秒
+- 检查返回数据结构完整性
+
+### 4. JSONPlaceholder 特性
+- 免费 fake API，专为测试设计
+- 不支持真正的 POST/PUT/DELETE（虽然返回201/200，数据不持久化）
+- 所有请求均返回200，不做参数校验
+- 6个资源: /posts, /comments, /albums, /photos, /todos, /users
+
+## 已知问题
+- 不支持 4xx/5xx 错误码（所有请求均有响应）
+- 不支持认证测试（无 API Key 机制）
+- 数据为静态 JSON，不会变化
