@@ -24,7 +24,8 @@ openpyxl>=3.1.0
 
 # ==================== 外置工具 (需手动安装) ====================
 # Allure CLI:
-#   Windows: scoop install allure
-#   macOS:   brew install allure
-#   Linux:   wget https://github.com/allure-framework/allure2/releases
+#   npm:    npm install -g allure-commandline  (跨平台推荐)
+#   Win:    scoop install allure
+#   macOS:  brew install allure
+#   Linux:  wget https://github.com/allure-framework/allure2/releases
 # 验证: allure --version

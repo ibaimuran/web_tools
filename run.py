@@ -39,9 +39,10 @@ def _load_apis() -> list[dict]:
 
 def _find_allure() -> str:
     for cmd in ("allure", "allure.bat", "allure.cmd"):
-        if shutil.which(cmd):
-            return cmd
-    return "allure.bat"
+        path = shutil.which(cmd)
+        if path:
+            return path
+    return "allure"
 
 
 def _count_yaml(yaml_path: Path) -> int:

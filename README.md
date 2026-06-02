@@ -5,7 +5,7 @@
 [![pytest](https://img.shields.io/badge/pytest-9.0+-orange.svg)](https://docs.pytest.org/)
 [![DeepSeek](https://img.shields.io/badge/AI-DeepSeek-purple.svg)](https://www.deepseek.com/)
 
-> AI 生成测试场景 + Schema 驱动断言 | 解决 AI 幻觉导致的断言不准确 | 6 接口 76 条场景 | GitHub Actions CI
+> AI 生成测试场景 + Schema 驱动断言 | 解决 AI 幻觉导致的断言不准确 | 6 接口 93 条场景 | GitHub Actions CI
 
 ## 核心创新：Schema 驱动断言
 
@@ -31,10 +31,16 @@
 # 1. 安装依赖
 pip install -r requirements.txt
 
-# 2. 配置 AI Key
+# 2. 安装 Allure CLI（生成可视化报告）
+npm install -g allure-commandline    # npm（跨平台推荐）
+# 或: scoop install allure           # Windows Scoop
+# 或: brew install allure            # macOS
+# 或: 手动下载 → https://github.com/allure-framework/allure2/releases
+
+# 3. 配置 AI Key
 export DEEPSEEK_API_KEY=sk-xxx
 
-# 3. 一键运行（6 阶段全自动）
+# 4. 一键运行（6 阶段全自动）
 python run.py                     # 全部 6 个接口
 python run.py --api posts         # 单接口
 python run.py --skip-gen          # 跳过 AI 生成（使用已有 YAML）
