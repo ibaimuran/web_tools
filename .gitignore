@@ -5,6 +5,7 @@ allure-results/
 allure-report/
 logs/
 tests/exports/
-tests/test_cases/
 *.pyc
 .idea/
+# 保留 test_cases 示例 YAML，仅忽略临时文件
+tests/test_cases/*.tmp

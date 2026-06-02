@@ -1,0 +1,111 @@
+test_suite:
+  name: todos测试
+  base_url: https://jsonplaceholder.typicode.com/todos
+  generated_at: '2026-06-01T00:43:15.861283'
+  generated_by: deepseek-chat
+test_cases:
+- id: TC001
+  name: 正常请求-无参数
+  story: Normal
+  severity: blocker
+  params: {}
+  expect: 2xx
+- id: TC002
+  name: 正常请求-有效userId
+  story: Normal
+  severity: blocker
+  params:
+    userId: 1
+  expect: 2xx
+- id: TC003
+  name: 正常请求-有效id
+  story: Normal
+  severity: blocker
+  params:
+    id: 100
+  expect: 2xx
+- id: TC004
+  name: 正常请求-有效userId和id
+  story: Normal
+  severity: blocker
+  params:
+    userId: 5
+    id: 50
+  expect: 2xx
+- id: TC005
+  name: 参数空值-userId
+  story: ParamError
+  severity: critical
+  params:
+    userId: ''
+  expect: 2xx
+- id: TC006
+  name: 参数空值-id
+  story: ParamError
+  severity: critical
+  params:
+    id: ''
+  expect: 2xx
+- id: TC007
+  name: 参数缺失-userId
+  story: ParamError
+  severity: normal
+  params:
+    id: 1
+  expect: 2xx
+- id: TC009
+  name: 参数特殊字符-userId
+  story: ParamError
+  severity: critical
+  params:
+    userId: '@#$'
+  expect: 2xx
+- id: TC010
+  name: 参数特殊字符-id
+  story: ParamError
+  severity: critical
+  params:
+    id: '@#$'
+  expect: 2xx
+- id: TC011
+  name: 参数SQL注入-userId
+  story: Security
+  severity: blocker
+  params:
+    userId: 1 OR 1=1
+  expect: 2xx
+- id: TC012
+  name: 参数SQL注入-id
+  story: Security
+  severity: blocker
+  params:
+    id: 1 OR 1=1
+  expect: 2xx
+- id: TC013
+  name: 参数无效值-userId=0
+  story: Boundary
+  severity: normal
+  params:
+    userId: 0
+  expect: 2xx
+- id: TC014
+  name: 参数无效值-userId=-1
+  story: Boundary
+  severity: normal
+  params:
+    userId: -1
+  expect: 2xx
+- id: TC015
+  name: 参数无效值-userId=99999
+  story: Boundary
+  severity: normal
+  params:
+    userId: 99999
+  expect: 2xx
+- id: TC016
+  name: 参数无效值-id=0
+  story: Boundary
+  severity: normal
+  params:
+    id: 0
+  expect: 2xx

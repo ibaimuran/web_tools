@@ -1,0 +1,103 @@
+test_suite:
+  name: posts测试
+  base_url: https://jsonplaceholder.typicode.com/posts
+  generated_at: '2026-06-01T00:42:53.555601'
+  generated_by: deepseek-chat
+test_cases:
+- id: TC001
+  name: 正常值-有效ID
+  story: Normal
+  severity: blocker
+  params:
+    id: 1
+  expect: 2xx
+- id: TC002
+  name: 正常值-边界ID
+  story: Normal
+  severity: blocker
+  params:
+    id: 100
+  expect: 2xx
+- id: TC003
+  name: 正常值-中间ID
+  story: Normal
+  severity: normal
+  params:
+    id: 50
+  expect: 2xx
+- id: TC004
+  name: 空值-空字符串
+  story: ParamError
+  severity: normal
+  params:
+    id: ''
+  expect: 2xx
+- id: TC005
+  name: 缺失参数
+  story: ParamError
+  severity: normal
+  params: {}
+  expect: 2xx
+- id: TC006
+  name: 特殊字符-符号
+  story: ParamError
+  severity: normal
+  params:
+    id: '!@#$%'
+  expect: 2xx
+- id: TC007
+  name: SQL注入
+  story: Security
+  severity: critical
+  params:
+    id: 1 OR 1=1
+  expect: 2xx
+- id: TC008
+  name: 无效ID-0
+  story: Boundary
+  severity: normal
+  params:
+    id: 0
+  expect: 2xx
+- id: TC009
+  name: 无效ID-负数
+  story: Boundary
+  severity: normal
+  params:
+    id: -1
+  expect: 2xx
+- id: TC010
+  name: 无效ID-超范围
+  story: Boundary
+  severity: normal
+  params:
+    id: 99999
+  expect: 2xx
+- id: TC011
+  name: 无效ID-字母
+  story: ParamError
+  severity: normal
+  params:
+    id: abc
+  expect: 2xx
+- id: TC012
+  name: 特殊字符-XSS
+  story: Security
+  severity: critical
+  params:
+    id: <script>
+  expect: 2xx
+- id: TC013
+  name: 特殊字符-单引号
+  story: Security
+  severity: normal
+  params:
+    id: ''''
+  expect: 2xx
+- id: TC014
+  name: 特殊字符-反斜杠
+  story: Security
+  severity: normal
+  params:
+    id: \
+  expect: 2xx
