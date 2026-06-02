@@ -133,13 +133,12 @@ def stage_report(allure_cmd: str):
     log.info("  生成 Allure 报告...")
     gen = subprocess.run(
         [allure_cmd, "generate", str(ALLURE_RESULTS), "-o", str(ALLURE_REPORT), "--clean"],
-        shell=(sys.platform == "win32"), capture_output=True, text=True,
+        capture_output=True, text=True,
     )
     if gen.returncode == 0:
         log.success("  报告生成成功，打开浏览器...")
         subprocess.Popen(
             [allure_cmd, "open", str(ALLURE_REPORT)],
-            shell=(sys.platform == "win32"),
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
     else:

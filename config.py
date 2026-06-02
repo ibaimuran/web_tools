@@ -45,7 +45,7 @@ TEST_CASES_DIR: str = str(PROJECT_ROOT / "tests" / "test_cases")
 EXCEL_OUTPUT_DIR: str = str(PROJECT_ROOT / "tests" / "exports")
 
 # ===================== DeepSeek AI 配置 =====================
-DEEPSEEK_API_KEY: str = os.getenv("DEEPSEEK_API_KEY", "sk-972d889bbd414baca8923ecff4e280ef")
+DEEPSEEK_API_KEY: str = os.getenv("DEEPSEEK_API_KEY", "")  # 请在环境变量中设置，勿硬编码
 DEEPSEEK_BASE_URL: str = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
 DEEPSEEK_MODEL: str = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
 DEEPSEEK_TEMPERATURE: float = float(os.getenv("DEEPSEEK_TEMPERATURE", "0.1"))
