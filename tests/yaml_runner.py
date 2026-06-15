@@ -1,8 +1,8 @@
 """
 YAML 测试执行引擎 — Schema 驱动断言
 
-AI 只输出场景（参数 + 期望状态码范围），Runner 根据 jsonplaceholder_apis.json 的
-success_response schema 和 error_codes 自动生成精确断言。
+AI 只输出场景（参数 + 期望状态码范围），Runner 根据 API schema 的
+success_response 和 error_codes 自动生成精确断言。
 """
 import json
 import os
@@ -13,32 +13,22 @@ from typing import Any
 
 import allure
 import pytest
-import requests
 import yaml
 from config import APIS
+from utils.http_util import http_client
 from utils.log_util import log
 
 _VAR_REGEX = re.compile(r"\$\{(\w+)\}")
 _SCHEMA_CACHE: dict[str, dict] = {}
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-
-
-# ==================== 变量解析 ====================
-
-def _build_var_map() -> dict[str, str]:
-    vm: dict[str, str] = {}
-    for n, c in APIS.items():
-        if c.get("api_key_var") and c.get("api_key"):
-            vm[c["api_key_var"]] = c["api_key"]
-        vm[f"{n.upper()}_BASE_URL"] = c.get("base_url", "")
-    return vm
+APIS_JSON = BASE_DIR / "apis" / "jsonplaceholder_apis.json"
 
 
 def resolve_vars(obj: Any, var_map: dict | None = None) -> Any:
     """递归解析 ${VAR} 变量引用"""
     if var_map is None:
-        var_map = _build_var_map()
+        var_map = {}
     if isinstance(obj, str):
         return _VAR_REGEX.sub(lambda m: str(var_map.get(m.group(1), m.group(0))), obj)
     if isinstance(obj, dict):
@@ -48,32 +38,19 @@ def resolve_vars(obj: Any, var_map: dict | None = None) -> Any:
     return obj
 
 
-# ==================== YAML 加载 ====================
-
 def load_yaml_cases(yaml_path: str) -> list[dict]:
     if not os.path.exists(yaml_path):
         return []
     with open(yaml_path, "r", encoding="utf-8") as f:
         data = yaml.safe_load(f)
     cases = data.get("test_cases", []) if isinstance(data, dict) else []
-    return [resolve_vars(c, _build_var_map()) for c in cases]
+    return [resolve_vars(c) for c in cases]
 
 
-def load_suite_info(yaml_path: str) -> dict:
-    if not os.path.exists(yaml_path):
-        return {}
-    with open(yaml_path, "r", encoding="utf-8") as f:
-        data = yaml.safe_load(f)
-    return data.get("test_suite", {}) if isinstance(data, dict) else {}
-
-
-# ==================== Schema 加载 ====================
-
-def _load_api_schema(api_name: str) -> dict:
-    """加载 jsonplaceholder_apis.json 中指定接口的 schema（带缓存）"""
+def _load_api_schema(api_name: str, apis_json: Path | None = None) -> dict:
     if api_name in _SCHEMA_CACHE:
         return _SCHEMA_CACHE[api_name]
-    json_path = BASE_DIR / "apis" / "jsonplaceholder_apis.json"
+    json_path = apis_json or APIS_JSON
     if not json_path.exists():
         return {}
     with open(json_path, "r", encoding="utf-8") as f:
@@ -99,24 +76,18 @@ def _schema_to_assertions(schema: dict, expect: str) -> list[dict]:
                             "type": "json_contains", "field": f"{field}.{sub}",
                             "desc": f"字段 {field}.{sub}",
                         })
-                elif isinstance(ftype, list) and ftype:
-                    if isinstance(ftype[0], dict):
-                        for sub in ftype[0]:
-                            assertions.append({
-                                "type": "json_contains", "field": f"{field}[0].{sub}",
-                                "desc": f"字段 {field}[0].{sub}",
-                            })
-                    else:
+                elif isinstance(ftype, list) and ftype and isinstance(ftype[0], dict):
+                    for sub in ftype[0]:
                         assertions.append({
-                            "type": "json_contains", "field": field,
-                            "desc": f"字段 {field}",
+                            "type": "json_contains", "field": f"{field}[0].{sub}",
+                            "desc": f"字段 {field}[0].{sub}",
                         })
                 else:
                     assertions.append({
                         "type": "json_contains", "field": field,
                         "desc": f"字段 {field}",
                     })
-        # 通用校验
+
         assertions.append({
             "type": "header_contains", "header": "Content-Type",
             "substring": "application/json", "desc": "Content-Type",
@@ -135,13 +106,16 @@ def _schema_to_assertions(schema: dict, expect: str) -> list[dict]:
     return assertions
 
 
-# ==================== 断言执行 ====================
-
-def _get_json_path(data: dict, path: str) -> Any:
-    """按点号路径访问嵌套 JSON，支持数组索引（如 daily[0].temp）"""
-    tokens = re.split(r"\.", path)
+def _get_json_path(data, path: str) -> Any:
+    tokens = path.split(".")
     current = data
     for token in tokens:
+        # Bare array index: [0]
+        m = re.match(r"\[(\d+)\]", token)
+        if m and isinstance(current, list):
+            current = current[int(m.group(1))]
+            continue
+        # Field with array index: field[0]
         m = re.match(r"(\w+)\[(\d+)\]", token)
         if m:
             current = current[m.group(1)][int(m.group(2))]
@@ -154,9 +128,7 @@ def _get_json_path(data: dict, path: str) -> Any:
     return current
 
 
-def _run_assertions(response: requests.Response, assertions: list[dict],
-                    expect: str) -> list[str]:
-    """执行断言列表，返回失败信息"""
+def _run_assertions(response, assertions: list[dict], expect: str) -> list[str]:
     if not expect.startswith("2"):
         return []
 
@@ -175,16 +147,10 @@ def _run_assertions(response: requests.Response, assertions: list[dict],
                 elapsed = response.elapsed.total_seconds()
                 if elapsed > a.get("max_seconds", 10):
                     failures.append(f"[{desc}] {elapsed:.2f}s")
-        except requests.JSONDecodeError:
-            failures.append(f"[{desc}] 非JSON")
-        except AssertionError as e:
-            failures.append(f"[{desc}] {e}")
         except Exception as e:
             failures.append(f"[{desc}] {e}")
     return failures
 
-
-# ==================== 单个用例执行 ====================
 
 def run_yaml_case(case: dict) -> None:
     """执行单个 YAML 测试用例"""
@@ -198,7 +164,6 @@ def run_yaml_case(case: dict) -> None:
     schema = _load_api_schema(api_name)
     assertions = _schema_to_assertions(schema, expect) if expect == "2xx" else []
 
-    # Allure 注解
     allure.dynamic.feature(case.get("feature", api_name))
     allure.dynamic.story(case.get("story", ""))
     allure.dynamic.severity(case.get("severity", "normal"))
@@ -211,35 +176,28 @@ def run_yaml_case(case: dict) -> None:
     start = time.time()
     try:
         if method == "GET":
-            res = requests.get(base, params=params, timeout=10)
+            res = http_client.get(base, params=params)
         elif method == "POST":
-            res = requests.post(base, json=params, timeout=10)
+            res = http_client.post(base, json=params)
         else:
             raise ValueError(f"不支持的 HTTP 方法: {method}")
-    except requests.Timeout:
-        pytest.fail(f"[{case_id}] 超时")
-        return
-    except requests.ConnectionError as e:
-        pytest.fail(f"[{case_id}] 连接失败: {e}")
-        return
+    except Exception as e:
+        pytest.fail(f"[{case_id}] 请求失败: {e}")
 
     elapsed = time.time() - start
     log.info(f"[{api_name}/{case_id}] {res.status_code} | {elapsed:.2f}s | {res.text[:120]}")
 
     # 状态码校验
     if expect == "2xx":
-        status_fail = not (200 <= res.status_code < 300)
+        status_ok = 200 <= res.status_code < 300
     elif expect == "4xx":
-        status_fail = not (400 <= res.status_code < 500)
+        status_ok = 400 <= res.status_code < 500
     elif expect == "401":
-        status_fail = (res.status_code != 401)
-        if status_fail and 400 <= res.status_code < 500:
-            status_fail = False
-            log.warning(f"[{api_name}/{case_id}] 期望401实际{res.status_code}，代理降级")
+        status_ok = res.status_code == 401 or (400 <= res.status_code < 500)
     else:
-        status_fail = False
+        status_ok = True
 
-    if status_fail:
+    if not status_ok:
         pytest.fail(f"[{case_id}] 状态码 {res.status_code} ∉ {expect}")
 
     # Schema 断言

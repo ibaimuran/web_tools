@@ -1,21 +1,21 @@
 """
 conftest — 从 tests/test_cases/*.yaml 动态加载所有接口场景
 """
-import glob
 import os
 from pathlib import Path
 
 import pytest
 from tests.yaml_runner import load_yaml_cases
 
+_CASES_DIR = Path(__file__).parent / "test_cases"
 
-def _get_yaml_paths() -> list[str]:
+
+def _get_yaml_paths() -> list[Path]:
     env = os.environ.get("AI_API_PROJECT_CURRENT_API", "__all__")
-    d = Path(__file__).parent / "test_cases"
     if env == "__all__":
-        return sorted(glob.glob(str(d / "*.yaml")))
-    p = d / f"{env}.yaml"
-    return [str(p)] if p.exists() else []
+        return sorted(_CASES_DIR.glob("*.yaml"))
+    p = _CASES_DIR / f"{env}.yaml"
+    return [p] if p.exists() else []
 
 
 def pytest_generate_tests(metafunc):
@@ -23,8 +23,8 @@ def pytest_generate_tests(metafunc):
         return
     all_cases: list[dict] = []
     for yp in _get_yaml_paths():
-        api = os.path.splitext(os.path.basename(yp))[0]
-        for c in load_yaml_cases(yp):
+        api = yp.stem
+        for c in load_yaml_cases(str(yp)):
             c["_api_name"] = api
             all_cases.append(c)
     if not all_cases:
@@ -35,5 +35,5 @@ def pytest_generate_tests(metafunc):
 
 def pytest_sessionstart(session):
     paths = _get_yaml_paths()
-    total = sum(len(load_yaml_cases(p)) for p in paths)
+    total = sum(len(load_yaml_cases(str(p))) for p in paths)
     print(f"\n  APIs: {len(paths)} | Scenarios: {total}")

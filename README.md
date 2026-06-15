@@ -1,146 +1,129 @@
-# AI 多接口自动化测试平台
+# AI测试平台
 
 [![CI](https://github.com/ibaimuran/ai_api_project/actions/workflows/ci.yml/badge.svg)](https://github.com/ibaimuran/ai_api_project/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![pytest](https://img.shields.io/badge/pytest-9.0+-orange.svg)](https://docs.pytest.org/)
 [![DeepSeek](https://img.shields.io/badge/AI-DeepSeek-purple.svg)](https://www.deepseek.com/)
 
-> AI 生成测试场景 + Schema 驱动断言 | 解决 AI 幻觉导致的断言不准确 | 6 接口 93 条场景 | GitHub Actions CI
+> 两大功能：接口测试（JSON → YAML → pytest → Allure）| 需求转用例（PDF + Skills → YAML）
 
-## 核心创新：Schema 驱动断言
+## 功能一：接口测试
 
-**问题**：AI 生成测试用例时，断言经常不准（"幻觉"），导致误报/漏报。
+上传 JSON 格式接口文档，自动完成：AI 生成用例 → 7 维度评审 → 执行测试 → Allure 报告。
 
-**方案**：AI 只负责生成测试场景（参数 + 期望状态码），**断言由代码从 API Schema 自动推导** — AI 负责发散创造力，代码负责精确验证。
+### 核心创新：Schema 驱动断言
+
+AI 只负责生成测试场景（参数 + 期望状态码），**断言由代码从 API Schema 自动推导**。
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│  apis/jsonplaceholder_apis.json  ←── 接口定义（Schema）       │
-│         │                                                   │
-│         ├── AI (DeepSeek) ──→ YAML 场景（参数+期望码）       │
-│         │                                                   │
-│         └── Schema 引擎 ──→ 精确断言（字段/类型/响应时间）    │
-│                                                   │         │
-│  pytest → 动态参数化 → Allure 报告 ← 100% 通过率            │
-└─────────────────────────────────────────────────────────────┘
+用户上传 JSON → AI (DeepSeek) → YAML 场景 → Schema 引擎 → 精确断言 → pytest → Allure
 ```
+
+## 功能二：需求转用例
+
+上传 PDF 需求文档，Agent 自动读取项目 `skills/` 和 `rag/` 目录下的测试技能文件，生成完整的 YAML 测试用例。
 
 ## 快速开始
 
 ```bash
-# 1. 安装依赖
 pip install -r requirements.txt
+npm install -g allure-commandline
 
-# 2. 安装 Allure CLI（生成可视化报告）
-npm install -g allure-commandline    # npm（跨平台推荐）
-# 或: scoop install allure           # Windows Scoop
-# 或: brew install allure            # macOS
-# 或: 手动下载 → https://github.com/allure-framework/allure2/releases
+# 配置 API Key（项目根目录 .env 文件）
+echo "DEEPSEEK_API_KEY=sk-xxx" > .env
 
-# 3. 配置 AI Key
-export DEEPSEEK_API_KEY=sk-xxx
-
-# 4. 一键运行（6 阶段全自动）
-python run.py                     # 全部 6 个接口
-python run.py --api posts         # 单接口
-python run.py --skip-gen          # 跳过 AI 生成（使用已有 YAML）
+# 启动
+python -m web.app
+# 打开 http://localhost:5000
 ```
 
-## 6 阶段流水线
+## 页面布局
 
-| 阶段 | 功能 | 输入 → 输出 |
-|------|------|-------------|
-| 1 | 读取 API 定义 | `apis/jsonplaceholder_apis.json` |
-| 2 | AI 生成场景 | Prompt → YAML + Excel + JSON |
-| 3 | 统计汇总 | 各接口用例数/覆盖率 |
-| 4 | 7 维度质量评审 | YAML 语法/结构/字段/覆盖/变量/ID/去重 |
-| 5 | pytest 动态执行 | YAML → pytest parametrize → HTTP 请求 |
-| 6 | Allure 可视化 | allure-results → allure-report |
+```
+[接口测试]  [需求转用例]
+
+Tab 1: 上传 JSON → 开始测试 → 流水线（生成→评审→测试→报告）→ 结果
+Tab 2: 上传 PDF → 开始生成 → YAML 测试用例 → 下载
+```
+
+### 多用户支持
+
+每个浏览器自动分配独立 session，`sessions/{id}/` 目录隔离。
+
+## 接口文档格式
+
+```json
+{
+  "apis": [{
+    "name": "posts",
+    "display_name": "Posts API",
+    "base_url": "https://api.example.com/posts",
+    "method": "GET",
+    "expected_cases": 14,
+    "parameters": [
+      {"name": "id", "type": "integer", "required": false, "desc": "文章ID"}
+    ],
+    "success_response": {
+      "code": 200,
+      "body": [{"userId": "integer", "id": "integer", "title": "string"}]
+    },
+    "test_data": {
+      "valid_ids": [1, 50, 100],
+      "invalid_ids": [0, -1, 99999, "", "abc"]
+    }
+  }]
+}
+```
+
+## Skills 目录
+
+将测试技能 `.md` 文件放入 `skills/` 目录，需求转用例时 Agent 自动加载：
+
+```
+skills/
+├── requirement-splitter/SKILL.md    # 需求拆分
+├── testpoint-extractor/SKILL.md     # 测试点提取
+└── testpoint-reviewer/SKILL.md      # 测试点评审
+```
 
 ## 项目结构
 
 ```
-ai_api_project/
+web_toos/
+├── web/                              # Web 平台
+│   ├── app.py                        # Flask 后端
+│   ├── templates/index.html          # 双 Tab 前端
+│   └── static/                       # CSS/JS
 ├── apis/
-│   └── jsonplaceholder_apis.json   # 接口注册表（Schema 定义）
+│   └── jsonplaceholder_apis.json     # 示例接口文档
 ├── prompts/
-│   └── test_case_prompt.txt        # AI 提示词模板
-├── specs/
-│   └── jsonplaceholder_api.md      # 被测 API 业务规范
-├── rag/
-│   ├── testing_best_practices.txt  # 测试最佳实践知识库
-│   └── weather_case.txt            # 场景知识库
+│   ├── test_case_prompt.txt          # 接口测试提示词
+│   └── req_test_case_prompt.txt      # 需求转用例提示词
+├── skills/                           # 测试技能（Agent 读取）
+├── rag/                              # 测试知识库
 ├── tests/
-│   ├── test_cases/*.yaml           # AI 生成的测试场景（可 review）
-│   ├── exports/*.xlsx|json         # 多格式导出
-│   ├── generate_test_case.py      # AI 场景生成器（含后处理）
-│   ├── yaml_runner.py              # Schema 驱动断言引擎
-│   ├── conftest.py                 # pytest 动态参数化
-│   └── test_api.py                 # 测试入口
+│   ├── generate_test_case.py         # AI 场景生成
+│   ├── yaml_runner.py                # Schema 驱动断言引擎
+│   ├── conftest.py                   # pytest 动态参数化
+│   └── test_api.py                   # 测试入口
 ├── utils/
-│   ├── http_util.py                # HTTP 客户端（指数退避重试）
-│   ├── log_util.py                 # Loguru 结构化日志
-│   ├── review_util.py              # 7 维度质量评审器
-│   ├── stats_util.py               # 用例统计
-│   ├── rag_util.py                 # 本地文件知识库
-│   ├── excel_util.py               # Excel 导出
-│   └── json_util.py                # JSON 导出
-├── .github/workflows/ci.yml        # GitHub Actions CI
-├── config.py                        # 全局配置
-├── run.py                           # 主入口
-└── requirements.txt                 # 依赖
+│   ├── http_util.py                  # HTTP 客户端
+│   ├── log_util.py                   # Loguru 日志
+│   ├── review_util.py                # 7 维度评审器
+│   └── rag_util.py                   # 本地知识库
+├── config.py                         # 全局配置
+└── requirements.txt                  # 依赖
 ```
-
-## 添加新接口
-
-编辑 `apis/jsonplaceholder_apis.json`，新增一个 API 对象即可：
-
-```json
-{
-  "name": "my_api",
-  "display_name": "新接口",
-  "base_url": "https://api.example.com/v1/endpoint",
-  "method": "GET",
-  "expected_cases": 12,
-  "parameters": [
-    {"name": "id", "type": "integer", "required": false}
-  ],
-  "success_response": {
-    "code": 200,
-    "body": [{"id": "integer", "name": "string"}]
-  },
-  "test_data": {
-    "valid_ids": [1, 2, 3],
-    "invalid_ids": [0, -1, "", "abc"]
-  }
-}
-```
-
-然后运行 `python run.py`，AI 自动生成场景 + 代码自动断言。
-
-## 7 维度质量评审
-
-| 维度 | 检查内容 |
-|------|----------|
-| YAML 语法 | 格式合法性、解析无异常 |
-| 结构完整性 | test_suite、test_cases 必须存在 |
-| 字段校验 | id/name/story/severity/params/expect 六字段齐全 |
-| 场景覆盖率 | 正常/空参/特殊字符/SQL注入/边界值/空KEY 等 9 类场景 |
-| 变量引用 | ${VAR} 语法正确性 |
-| ID 唯一性 | 无重复 TCxxx |
-| 参数去重 | 相同参数场景不重复生成 |
 
 ## 技术栈
 
 | 技术 | 用途 |
 |------|------|
-| Python 3.10+ | 主语言 |
-| pytest 9.0+ | 测试框架 + 动态参数化 |
-| DeepSeek (OpenAI SDK) | AI 测试场景生成 |
-| requests | HTTP 客户端 |
+| Python 3.10+ / Flask | Web 后端 |
+| pytest + allure-pytest | 测试 + 报告 |
+| DeepSeek (OpenAI SDK) | AI 生成 |
+| PyPDF2 | PDF 解析 |
 | PyYAML | YAML 解析 |
-| openpyxl | Excel 导出 |
-| Loguru | 结构化日志 |
-| allure-pytest | 可视化报告 |
+| Loguru | 日志 |
+| openpyxl | Excel 处理 |
 | GitHub Actions | CI/CD |
-| JSONPlaceholder | 被测接口（免费 Fake API） |

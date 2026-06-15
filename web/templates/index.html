@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI测试平台</title>
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<div class="app">
+  <header class="header">
+    <h1>AI测试平台</h1>
+    <div class="header-right">
+      <span class="status-dot" id="status-dot"></span>
+      <span id="status-text">就绪</span>
+      <span id="deepseek-badge" class="badge-ds">DS 检测中...</span>
+      <span id="allure-badge" class="badge-ds">Allure 检测中...</span>
+    </div>
+  </header>
+
+  <nav class="main-tabs">
+    <button class="main-tab active" data-mtab="api">接口测试</button>
+    <button class="main-tab" data-mtab="req">需求转用例</button>
+  </nav>
+
+  <main class="step-content">
+
+    <!-- ==================== API Test Tab ==================== -->
+    <div class="main-panel active" id="mpanel-api">
+
+      <section class="step-panel active" id="panel-upload">
+        <h2>上传接口文档</h2>
+        <p class="step-desc">上传 JSON 格式的接口文档，系统将自动完成测试用例生成、评审、执行和报告</p>
+        <div class="upload-zone" id="upload-zone">
+          <div class="upload-inner">
+            <div class="upload-icon">📄</div>
+            <p class="upload-text">拖拽 JSON 文件到此处，或点击选择</p>
+            <p class="upload-hint">格式: {"apis": [{"name": "...", "base_url": "...", ...}]}</p>
+            <input type="file" id="file-input" accept=".json" hidden>
+          </div>
+        </div>
+        <div id="upload-result" style="display:none">
+          <div class="result-card success"><span class="result-icon">✓</span><span id="upload-msg"></span></div>
+          <table class="data-table"><thead><tr><th>接口名</th><th>描述</th><th>URL</th><th>方法</th><th>预期用例</th></tr></thead>
+            <tbody id="api-table-body"></tbody></table>
+          <div class="step-actions">
+            <button class="btn btn-primary" id="btn-start" disabled>开始测试</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="step-panel" id="panel-pipeline" style="display:none">
+        <h2>流水线执行中</h2>
+        <div class="pipeline-stages">
+          <div class="pipe-stage" data-stage="generate"><span class="pipe-icon" id="icon-generate">○</span><div class="pipe-info"><strong>生成测试用例</strong><span class="pipe-msg" id="msg-generate"></span></div></div>
+          <div class="pipe-stage" data-stage="review"><span class="pipe-icon" id="icon-review">○</span><div class="pipe-info"><strong>用例评审</strong><span class="pipe-msg" id="msg-review"></span></div></div>
+          <div class="pipe-stage" data-stage="test"><span class="pipe-icon" id="icon-test">○</span><div class="pipe-info"><strong>执行测试</strong><span class="pipe-msg" id="msg-test"></span></div></div>
+          <div class="pipe-stage" data-stage="report"><span class="pipe-icon" id="icon-report">○</span><div class="pipe-info"><strong>Allure 报告</strong><span class="pipe-msg" id="msg-report"></span></div></div>
+        </div>
+        <pre class="live-log" id="pipeline-log"></pre>
+        <div class="step-actions" id="pipeline-retry-actions" style="display:none">
+          <button class="btn btn-primary" id="btn-retry">重新执行</button>
+        </div>
+      </section>
+
+      <section class="step-panel" id="panel-results" style="display:none">
+        <h2>执行结果</h2>
+        <div class="result-card" id="result-summary"></div>
+        <div class="step-actions top" id="result-retry-actions" style="display:none">
+          <button class="btn btn-primary" id="btn-retry-result">重新测试</button>
+          <button class="btn btn-secondary" id="btn-back-upload">返回上传页</button>
+        </div>
+        <div class="result-tabs">
+          <button class="tab active" data-rtab="cases">测试用例</button>
+          <button class="tab" data-rtab="review">评审结果</button>
+          <button class="tab" data-rtab="logs">运行日志</button>
+          <button class="tab" data-rtab="report">Allure 报告</button>
+        </div>
+        <div class="rtab-panel active" id="rtab-cases">
+          <table class="data-table"><thead><tr><th>接口</th><th>用例数</th></tr></thead>
+            <tbody id="cases-table-body"></tbody></table>
+          <div class="step-actions top">
+            <a href="/api/files/download-all" class="btn btn-primary">下载测试用例 (.zip)</a>
+          </div>
+          <div class="tree-wrap" id="file-tree"></div>
+        </div>
+        <div class="rtab-panel" id="rtab-review">
+          <div class="review-cards" id="review-cards"></div>
+        </div>
+        <div class="rtab-panel" id="rtab-logs">
+          <div class="log-toolbar">
+            <select id="log-file-select" class="log-select"><option value="">-- 选择日志 --</option></select>
+            <button class="btn btn-sm" id="btn-log-refresh">刷新</button>
+          </div>
+          <pre class="live-log" id="log-file-content" style="max-height:500px">暂无日志</pre>
+        </div>
+        <div class="rtab-panel" id="rtab-report">
+          <div class="step-actions top">
+            <a href="#" class="btn btn-outline" id="btn-report-view" target="_blank">在新窗口查看</a>
+          </div>
+          <div class="report-frame-wrap"><iframe id="report-frame" src="" sandbox="allow-scripts allow-same-origin"></iframe></div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- ==================== Requirements Tab ==================== -->
+    <div class="main-panel" id="mpanel-req">
+
+      <section class="step-panel active" id="panel-req-upload">
+        <h2>需求转测试用例</h2>
+        <p class="step-desc">上传需求文档 (PDF)，Agent 自动读取项目中的 Skills 文件生成 YAML 测试用例</p>
+        <p class="step-desc" style="color:var(--text-muted);font-size:12px">
+          Skills 目录: <code>skills/</code> 和 <code>rag/</code> 下的 .md / .txt 文件会被自动加载
+        </p>
+        <div class="upload-zone" id="req-zone" style="max-width:500px">
+          <div class="upload-inner">
+            <div class="upload-icon">📄</div>
+            <p class="upload-text" id="req-zone-text">点击或拖拽上传 PDF</p>
+            <p class="upload-hint">.pdf 格式需求文档</p>
+            <input type="file" id="req-input" accept=".pdf" hidden>
+          </div>
+        </div>
+        <div id="req-upload-result" style="display:none">
+          <div class="result-card success"><span class="result-icon">✓</span><span id="req-upload-msg"></span></div>
+        </div>
+        <div class="step-actions">
+          <button class="btn btn-primary" id="btn-req-generate" disabled>开始生成</button>
+        </div>
+      </section>
+
+      <section class="step-panel" id="panel-req-generating" style="display:none">
+        <h2>AI 生成中</h2>
+        <div class="pipeline-stages">
+          <div class="pipe-stage" data-stage="generate"><span class="pipe-icon" id="icon-req-gen">⟳</span><div class="pipe-info"><strong>AI 生成测试用例</strong><span class="pipe-msg" id="msg-req-gen"></span></div></div>
+        </div>
+        <pre class="live-log" id="req-gen-log"></pre>
+      </section>
+
+      <section class="step-panel" id="panel-req-result" style="display:none">
+        <h2>生成完成</h2>
+        <div class="result-card success" id="req-result-card">
+          <span id="req-result-msg"></span>
+        </div>
+        <div class="step-actions top">
+          <a href="/api/req/download" class="btn btn-primary">下载测试用例 (YAML)</a>
+          <button class="btn btn-secondary" id="btn-req-back">重新上传</button>
+        </div>
+      </section>
+
+    </div>
+
+  </main>
+</div>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>

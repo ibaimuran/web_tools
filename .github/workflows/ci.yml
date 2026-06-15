@@ -33,8 +33,13 @@ jobs:
       - name: 执行自动化测试
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
-          WEATHER_API_KEY: ${{ secrets.WEATHER_API_KEY }}
-        run: python run.py
+        run: |
+          python -m pytest tests/ -v --tb=line --alluredir=allure-results --clean-alluredir -p no:warnings
+
+      - name: 生成 Allure 报告
+        if: always()
+        run: |
+          allure generate allure-results -o allure-report --clean
 
       - name: 上传 Allure 原始数据
         if: always()

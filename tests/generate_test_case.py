@@ -2,7 +2,6 @@
 AI 测试场景生成器 — 只生成场景，断言由代码自动生成
 """
 import json
-import os
 import re
 import sys
 from datetime import datetime
@@ -26,9 +25,6 @@ TEST_CASES_DIR = BASE_DIR / "tests" / "test_cases"
 EXPORTS_DIR = BASE_DIR / "tests" / "exports"
 MIN_CASES = 8
 MAX_RETRIES = 2
-
-TEST_CASES_DIR.mkdir(parents=True, exist_ok=True)
-EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def _load_api_spec(name: str) -> dict | None:
@@ -62,8 +58,17 @@ def clean_yaml(content: str) -> str:
     content = re.sub(r'\bFalse\b', 'false', content)
     # 截断超长字符串值
     content = re.sub(r'"[^"]{500,}"', lambda m: f'"{m.group(0)[1:201]}..."', content)
-    # 清理空行
+    # 修复 AI 输出被截断：删除末尾不完整的行
     lines = [l.rstrip() for l in content.splitlines()]
+    if lines:
+        last = lines[-1]
+        # 未闭合的引号（奇数个双引号）
+        if last.count('"') % 2 != 0:
+            lines.pop()
+        # 未闭合的列表项（行尾单独一个 -）
+        elif last.rstrip().endswith('-') and len(last.rstrip()) == 1:
+            lines.pop()
+    # 清理空行
     clean_lines = []
     prev_empty = False
     for l in lines:
@@ -76,83 +81,47 @@ def clean_yaml(content: str) -> str:
     return "\n".join(clean_lines).strip()
 
 
-def _is_bad_loc(loc: str) -> bool:
-    """检测 location 是否为异常值"""
-    if not loc:
-        return False
-    if all(c in "!@#$%^&*()_+-=[]{}|;:',.<>?/~`" for c in loc):
-        return True
-    if "'" in loc or " OR " in loc.upper():
-        return True
-    if loc != loc.strip():
-        return True
-    if any('一' <= c <= '鿿' for c in loc):
-        return True
-    if len(loc) > 30 and len(set(loc)) <= 2:
-        return True
-    if loc.isdigit() and (set(loc) == {"0"} or set(loc) == {"9"}):
-        return True
-    return False
-
-
-def _is_invalid_param(value) -> bool:
-    """判断参数值是否为明显的异常输入"""
-    s = str(value).strip()
-    if not s:
-        return True
-    if all(c in "!@#$%^&*()_+-=[]{}|;:',.<>?/~`" for c in s):
-        return True
-    if "'" in s or " OR " in s.upper():
-        return True
-    return False
-
-
 def _post_process(data: dict) -> dict:
     """后处理 AI 生成的 YAML：去重、expect 一致性修正"""
     cases = data.get("test_cases", [])
     if not isinstance(cases, list):
         return data
 
-    seen: set[str] = set()
+    seen_params: set[str] = set()
+    seen_ids: set[str] = set()
     cleaned: list[dict] = []
     for tc in cases:
         if not isinstance(tc, dict):
             continue
-        # 去重
+        # 按参数去重
         pkey = json.dumps(tc.get("params", {}), sort_keys=True, ensure_ascii=False)
-        if pkey in seen:
+        if pkey in seen_params:
             continue
-        seen.add(pkey)
+        # 按 ID 去重（防止 pytest duplicate parametrization）
+        tid = tc.get("id", "")
+        if tid in seen_ids:
+            continue
+        seen_params.add(pkey)
+        seen_ids.add(tid)
 
         exp = tc.get("expect", "2xx")
         params = tc.get("params", {})
         story = (tc.get("story", "") or "").lower()
 
-        # 判断 story 倾向
-        is_normal = any(w in story for w in ("normal", "正常"))
         is_auth = any(w in story for w in ("autherror", "auth", "认证"))
-        is_error = any(w in story for w in ("paramerror", "security", "boundary", "参数", "安全", "边界"))
-
-        # 检测参数合法性
-        has_invalid = any(_is_invalid_param(v) for v in params.values() if v is not None and v != "")
         has_empty_key = any(str(v).strip() == "" for k, v in params.items() if "key" in k.lower())
-        missing_params = len(params) == 0
 
-        # 判定 expect：JSONPlaceholder 等开放 API 所有请求都返回 200
-        # 只有明确标记为 Auth 且有空 key 时才标记 401，其他统一 2xx
         if is_auth and has_empty_key:
             exp = "401"
         else:
             exp = "2xx"
 
-        if exp != tc.get("expect"):
-            log.warning(f"  [{tc.get('id')}] '{tc.get('name')}' expect {tc.get('expect')}→{exp}")
-
         tc["expect"] = exp
         cleaned.append(tc)
 
-    if len(cleaned) < len(cases):
-        log.info(f"  去重: {len(cases)}→{len(cleaned)} 场景")
+    removed = len(cases) - len(cleaned)
+    if removed:
+        log.info(f"  去重: {len(cases)}→{len(cleaned)} 场景（参数{removed}个）")
     data["test_cases"] = cleaned
     return data
 
@@ -192,25 +161,27 @@ def _validate(content: str) -> tuple[bool, int, list[str]]:
     return len(issues) == 0, n, issues
 
 
-def generate_test_case(api_name: str, export_excel: bool = True, export_json: bool = True) -> bool:
-    """为指定 API 生成测试用例 YAML + Excel + JSON"""
+def generate_test_case(api_name: str, extra_context: str = "") -> bool:
+    """为指定 API 生成测试用例 YAML，可选附加上下文（需求文档/skills）"""
     if not DEEPSEEK_API_KEY:
         log.error("DEEPSEEK_API_KEY 未配置")
         return False
 
     cfg = APIS.get(api_name, {})
     spec = _load_api_spec(api_name)
-    if not spec:
+    if not spec and not extra_context:
         log.error(f"未找到 API 定义: {api_name}")
         return False
 
     yaml_out = TEST_CASES_DIR / f"{api_name}.yaml"
-    log.info(f"[{api_name}] {cfg.get('name')}")
+    log.info(f"[{api_name}] {cfg.get('name', api_name)}")
 
-    # 构建 prompt
+    # Build prompt: base + extra context + API spec (if available)
     with open(PROMPT_PATH, "r", encoding="utf-8") as f:
         base = f.read()
-    prompt = f"{base}\n\n=== API定义 ===\n{json.dumps(spec, ensure_ascii=False, indent=2)}"
+    prompt = base + extra_context
+    if spec:
+        prompt += f"\n\n=== API定义 ===\n{json.dumps(spec, ensure_ascii=False, indent=2)}"
 
     client = OpenAI(api_key=DEEPSEEK_API_KEY, base_url=DEEPSEEK_BASE_URL)
 
@@ -234,10 +205,6 @@ def generate_test_case(api_name: str, export_excel: bool = True, export_json: bo
             with open(yaml_out, "w", encoding="utf-8") as f:
                 f.write(clean)
             log.success(f"  → {n} 场景 | {yaml_out}")
-            if export_excel:
-                _export("excel", str(yaml_out), api_name)
-            if export_json:
-                _export("json", str(yaml_out), api_name)
             return True
 
         log.warning(f"  验证失败: {issues}")
@@ -252,14 +219,3 @@ def generate_test_case(api_name: str, export_excel: bool = True, export_json: bo
     return False
 
 
-def _export(fmt: str, yaml_path: str, api_name: str):
-    """导出为 Excel 或 JSON"""
-    try:
-        if fmt == "excel":
-            from utils.excel_util import yaml_to_excel
-            yaml_to_excel(yaml_path, str(EXPORTS_DIR / f"{api_name}.xlsx"), api_name)
-        else:
-            from utils.json_util import yaml_to_json
-            yaml_to_json(yaml_path, str(EXPORTS_DIR / f"{api_name}.json"))
-    except Exception as e:
-        log.warning(f"{fmt} 导出失败: {e}")
